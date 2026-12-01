@@ -43,12 +43,12 @@ Stable release! No new changes.
 - A modern promise based API;
 - Order-of-magnitude performance increases (varying per situation);
 - A more consistent API with predictable and consistent escaping;
-- The ability to correctly and accurately [deal with times](https://node-influx.github.io/manual/usage.html#a-moment-for-times);
-- The ability to correctly and accurately [deal with all data types](https://node-influx.github.io/typedef/index.html#static-typedef-ISchemaOptions);
+- The ability to correctly and accurately [deal with times](https://node-influx.github.io/docs/documents/examples_times.html#a-moment-for-times);
+- The ability to correctly and accurately [deal with all data types](https://node-influx.github.io/docs/interfaces/index.ISchemaOptions.html);
 - Fix some methods plain not working;
 - Isomorphism, allowing the adapter to work in both Node and the browser;
 - Less weird connection pool failures;
-- Much better and more complete [documentation](https://node-influx.github.io/class/src/index.js~InfluxDB.html);
+- Much better and more complete [documentation](https://node-influx.github.io/docs/classes/index.InfluxDB.html);
 
 Please see the documentation linked in the readme for more information. The following is a list of breaking changes:
 

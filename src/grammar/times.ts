@@ -246,8 +246,7 @@ const nanoDateMethods = {
  * Covers a nanoseconds unix timestamp to a INanoDate for node-influx. The
  * timestamp is provided as a string to prevent precision loss.
  *
- * Please see [A Moment for Times](https://node-influx.github.io/manual/
- * usage.html#a-moment-for-times) for a more complete and eloquent explanation
+ * Please see [A Moment for Times](https://node-influx.github.io/docs/documents/examples_times.html#a-moment-for-times) for a more complete and eloquent explanation
  * of time handling in this module.
  *
  * @param timestamp

@@ -16,7 +16,7 @@ docker exec influxdb influx -execute "CREATE USER root WITH PASSWORD 'root' WITH
 
 Alternately, you can use a local installation of the package. If you would like to contribute and don't want to set up a full Influx testing environment, you can run solely unit tests and linting via `npm-run-all test:unit test:lint`, which do not require anything other than an `npm install`.
 
-When running tests you can configure where Influx lives by setting an environment variable which is a valid host to pass into the [IClusterConfig](https://node-influx.github.io/typedef/index.html#static-typedef-IClusterConfig) object.
+When running tests you can configure where Influx lives by setting an environment variable which is a valid host to pass into the [IClusterConfig](https://node-influx.github.io/docs/interfaces/index.IClusterConfig.html) object.
 
 ```
 ➜  node-influx git:(master) export INFLUX_HOST='{"host":"127.0.0.1","port":12345}'
