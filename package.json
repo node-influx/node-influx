@@ -12,10 +12,10 @@
     "fmt": "prettier --single-quote --trailing-comma all --print-width 100 --write \"{src,test,examples}/**/*.ts\" && npm run test:lint -- --fix",
     "test": "npm-run-all --parallel test:lint test:unit test:integrate",
     "test:browser": "karma start test/karma.conf.js",
-    "test:cover": "npm run build:dist && istanbul cover _mocha -- lib/test/unit/*.test.js && open-cli coverage/lcov-report/index.html",
+    "test:cover": "npm run build:dist && istanbul cover ./node_modules/mocha/bin/mocha.js -- lib/test/unit/*.test.js && open-cli coverage/lcov-report/index.html",
     "test:integrate": "tsx ./node_modules/mocha/bin/mocha --timeout 20000 test/integrate/*.test.ts",
     "test:lint": "prettier -c .",
-    "test:ci": "npm-run-all clean test:unit test:integrate build:dist && istanbul cover _mocha --report lcovonly -- lib/test/unit/*.test.js",
+    "test:ci": "npm-run-all clean test:unit test:integrate build:dist && istanbul cover ./node_modules/mocha/bin/mocha.js --report lcovonly -- lib/test/unit/*.test.js",
     "test:unit": "tsx ./node_modules/mocha/bin/mocha --timeout 20000 test/unit/*.test.ts",
     "test:watch": "tsx ./node_modules/mocha/bin/mocha -R min --watch test/unit/*.test.ts",
     "semantic-release": "semantic-release"
