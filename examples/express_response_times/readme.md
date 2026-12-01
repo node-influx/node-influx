@@ -58,8 +58,8 @@ const influx = new Influx.InfluxDB({
 
 > Things we used:
 >
-> - [new InfluxDB()](https://node-influx.github.io/class/src/index.js~InfluxDB.html#instance-constructor-constructor)
-> - [Influx.FieldType](https://node-influx.github.io/typedef/index.html#static-typedef-FieldType)
+> - [new InfluxDB()](https://node-influx.github.io/docs/classes/index.InfluxDB.html#constructor)
+> - [Influx.FieldType](https://node-influx.github.io/docs/enums/index.FieldType.html)
 
 Now, we have a working Influx client! We'll make sure the database exists and boot the app.
 
@@ -83,8 +83,8 @@ influx
 
 > Things we used:
 >
-> - [InfluxDB#getDatabaseNames](https://node-influx.github.io/class/src/index.js~InfluxDB.html#instance-method-getDatabaseNames)
-> - [InfluxDB#createDatabase](https://node-influx.github.io/class/src/index.js~InfluxDB.html#instance-method-createDatabase)
+> - [InfluxDB#getDatabaseNames](https://node-influx.github.io/docs/classes/index.InfluxDB.html#getdatabasenames)
+> - [InfluxDB#createDatabase](https://node-influx.github.io/docs/classes/index.InfluxDB.html#createdatabase)
 
 Finally, we'll define the middleware and routes we'll use. We have a generic middleware that records the time between when requests comes in, and the time we respond to them. We also have another route called `/times` which prints out the last ten timings we recorded.
 
@@ -136,8 +136,8 @@ app.get("/times", function (req, res) {
 
 > Things we used:
 >
-> - [InfluxDB#writePoints](https://node-influx.github.io/class/src/index.js~InfluxDB.html#instance-method-writePoints)
-> - [InfluxDB#query](https://node-influx.github.io/class/src/index.js~InfluxDB.html#instance-method-query)
-> - [InfluxDB.escape.stringLit](https://node-influx.github.io/variable/index.html#static-variable-escape)
+> - [InfluxDB#writePoints](https://node-influx.github.io/docs/classes/index.InfluxDB.html#writepoints)
+> - [InfluxDB#query](https://node-influx.github.io/docs/classes/index.InfluxDB.html#query)
+> - [InfluxDB.escape.stringLit](https://node-influx.github.io/docs/variables/index.escape.html#stringlit)
 
 That's it! Go ahead and boot your app using `node app.js` and try it out! You can see the complete annotated the source code [on Github here](https://github.com/node-influx/node-influx/tree/master/examples/express_response_times).

@@ -13,7 +13,7 @@
     <img src="https://img.shields.io/github/actions/workflow/status/node-influx/node-influx/CI.yml?branch=master&style=flat-square"
          alt="CI Status">
   </a>
-  <a href="">
+  <a href="https://coveralls.io/github/node-influx/node-influx?branch=master">
     <img alt="Coveralls github branch" src="https://img.shields.io/coveralls/github/node-influx/node-influx/master.svg?style=flat-square">
   </a>
   <a href="https://www.npmjs.com/package/influx">
@@ -39,7 +39,7 @@ For Node, simply:
 
     $ npm install --save influx
 
-For browsers, see the [browser setup](https://node-influx.github.io/manual/usage.html#browser-setup) instructions.
+For browsers, see the [browser setup](https://node-influx.github.io/docs/documents/examples_browser-setup.html) instructions.
 
 ## Features
 
@@ -58,7 +58,7 @@ Version 3.x.x is compatible with InfluxDB 0.8.x - 3.x will no longer have update
 
 ## Usage
 
-- [API Documentation](https://node-influx.github.io/class/src/index.js~InfluxDB.html)
-- [Tutorials & Examples](https://node-influx.github.io/manual/tutorial.html)
-- [Changelog](https://node-influx.github.io/manual/changelog.html)
+- [API Documentation](https://node-influx.github.io/docs/classes/index.InfluxDB.html)
+- [Tutorials & Examples](https://node-influx.github.io/docs/documents/examples_express_response_times_readme.html)
+- [Changelog](https://node-influx.github.io/docs/documents/CHANGELOG.html)
 - [Contributing](CONTRIBUTING.md)
