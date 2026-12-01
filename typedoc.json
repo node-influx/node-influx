@@ -1,0 +1,14 @@
+{
+  "entryPoints": ["src/index.ts"],
+  "out": "doc",
+  "name": "node-influx",
+  "readme": "README.md",
+  "projectDocuments": [
+    "examples/express_response_times/readme.md",
+    "examples/times.md",
+    "examples/browser-setup.md",
+    "examples/testing.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md"
+  ]
+}
