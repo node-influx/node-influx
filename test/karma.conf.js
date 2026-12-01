@@ -1,7 +1,7 @@
 const path = require("path");
-process.env.CHROME_BIN = require("puppeteer").executablePath();
 
-module.exports = function (config) {
+module.exports = async function (config) {
+  process.env.CHROME_BIN = await require("puppeteer").executablePath();
   config.set({
     /**
      * General base config:
