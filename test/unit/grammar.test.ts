@@ -21,6 +21,19 @@ describe("grammar", () => {
     ).to.equal('don"t escape');
   });
 
+  it("rejects line breaks in line protocol identifiers and tag values", () => {
+    for (const escaper of [grammar.escape.measurement, grammar.escape.tag]) {
+      for (const lineBreak of ["\n", "\r", "\r\n"]) {
+        expect(() => escaper(`before${lineBreak}after`)).to.throw(
+          /carriage returns or line feeds/,
+        );
+        expect(() =>
+          escaper(new grammar.Raw(`before${lineBreak}after`) as any),
+        ).to.throw(/carriage returns or line feeds/);
+      }
+    }
+  });
+
   it("escapes backslashes (issues #486, #516)", () => {
     // eslint-disable-next-line quotes
     expect(grammar.escape.stringLit("GAZP()\\' or 1=1 --")).to.equal(
