@@ -1330,7 +1330,9 @@ export class InfluxDB {
       const { measurement, tags, fieldsPairs, tagsNames, castedTimestamp } =
         this.parsePoint(point, { database, precision });
 
-      payload += (payload.length > 0 ? "\n" : "") + measurement;
+      payload +=
+        (payload.length > 0 ? "\n" : "") +
+        grammar.escape.measurement(measurement);
 
       for (let tagsName of tagsNames) {
         payload +=
@@ -1341,6 +1343,7 @@ export class InfluxDB {
       }
 
       for (let i = 0; i < fieldsPairs.length; i += 1) {
+        grammar.assertNoLineBreaks(fieldsPairs[i][1]);
         payload +=
           (i === 0 ? " " : ",") +
           grammar.escape.tag(fieldsPairs[i][0]) +

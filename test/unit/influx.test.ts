@@ -553,6 +553,56 @@ describe("influxdb", () => {
     });
 
     describe(".writePoints()", () => {
+      it("escapes measurement names in the payload", () => {
+        expectWrite("my\\ meas\\,one,host=box cpu=1", {
+          precision: "n",
+          rp: undefined,
+          db: "my_db",
+        });
+
+        return influx.writePoints(
+          [
+            {
+              measurement: "my meas,one",
+              tags: { host: "box" },
+              fields: { cpu: 1 },
+            },
+          ],
+          { database: "my_db" },
+        );
+      });
+
+      it("rejects line breaks in point components before sending", () => {
+        const points: any[] = [
+          { measurement: "perf\nvictim", fields: { cpu: 1 } },
+          { measurement: "perf\rvictim", fields: { cpu: 1 } },
+          {
+            measurement: "perf",
+            tags: { "ho\nst": "box" },
+            fields: { cpu: 1 },
+          },
+          {
+            measurement: "perf",
+            tags: { host: "a cpu=1\nvictim" },
+            fields: { cpu: 1 },
+          },
+          {
+            measurement: "perf",
+            tags: { host: "a\rvictim" },
+            fields: { cpu: 1 },
+          },
+          { measurement: "perf", fields: { "cp\nu": 1 } },
+          { measurement: "perf", fields: { cpu: "a\nvictim cpu=1" } },
+        ];
+
+        for (const point of points) {
+          expect(() =>
+            influx.writePoints([point], { database: "my_db" }),
+          ).to.throw(/carriage returns or line feeds/);
+        }
+        sinon.assert.notCalled(pool.discard as any);
+      });
+
       it("writes with all options specified without a schema", () => {
         expectWrite("mymeas,my_tag=1 myfield=90 1463683075", {
           precision: "s",

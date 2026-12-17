@@ -85,6 +85,23 @@ class Escaper {
 
 const bindEsc = (e: Escaper): ((val: string) => string) => e.escape.bind(e);
 
+/** Line protocol cannot represent a line break inside a point component. */
+export const assertNoLineBreaks = (val: string): void => {
+  if (/[\r\n]/.test(val)) {
+    throw new Error(
+      "Line protocol values cannot contain carriage returns or line feeds",
+    );
+  }
+};
+
+const bindLineProtocolEsc =
+  (e: Escaper): ((val: string) => string) =>
+  (val) => {
+    const escaped = e.escape(val);
+    assertNoLineBreaks(escaped);
+    return escaped;
+  };
+
 /**
  * TagEscaper escapes tag keys, tag values, and field keys.
  * @type {Object}
@@ -108,7 +125,7 @@ export const escape = {
   /**
    * Measurement escapes measurement names.
    */
-  measurement: bindEsc(new Escaper([",", " "])),
+  measurement: bindLineProtocolEsc(new Escaper([",", " "])),
 
   /**
    * Quoted escapes quoted values, such as database names.
@@ -122,5 +139,5 @@ export const escape = {
   /**
    * TagEscaper escapes tag keys, tag values, and field keys.
    */
-  tag: bindEsc(new Escaper([",", "=", " "])),
+  tag: bindLineProtocolEsc(new Escaper([",", "=", " "])),
 };
