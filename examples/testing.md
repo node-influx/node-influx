@@ -1,26 +1,25 @@
 # Testing
 
-`influx` is tested primarily with a suite of unit tests in additional to functional tests which require an InfluxDB instance to run. In order to check authentication related tests, the InfluxDB instance must have both HTTP and `/ping` authentication enabled and a `root:root` user must exist.
+Install dependencies with `npm ci`. Run `npm run test:unit` and `npm run test:lint` without a database.
 
-The recommended way of running Influx is use their official Docker image:
+## Integration tests
 
+**Use a disposable InfluxDB instance.** The integration suite drops and recreates its test database and changes users and privileges across the instance. Never point it at a shared or production server, even with a separate database name.
+
+Run these commands in a shell with Docker available. The container has no mounted data and publishes its API only on a temporary loopback port. This example uses a local test instance without authentication. Use HTTPS and a dedicated, least-privileged account for application connections to remote servers.
+
+```sh
+(
+  set -eu
+  id=$(docker run --rm -d -p 127.0.0.1::8086 influxdb:1.8)
+  trap 'docker stop "$id" >/dev/null' EXIT
+  port=$(docker port "$id" 8086/tcp | cut -d: -f2)
+  curl --fail --retry 15 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/ping"
+  export INFLUX_HOST="{\"host\":\"127.0.0.1\",\"port\":$port}"
+  export INFLUX_TEST_DB=influx_test_db
+  export INFLUX_TEST_DISPOSABLE=1
+  npm test
+)
 ```
-docker run -d --name influxdb \
-  -p 8083:8083 -p 8086:8086 --expose 8090 --expose 8099 \
-  -e INFLUXDB_HTTP_AUTH_ENABLED=true \
-  -e INFLUXDB_HTTP_PING_AUTH_ENABLED=true \
-  influxdb:1.8
 
-docker exec influxdb influx -execute "CREATE USER root WITH PASSWORD 'root' WITH ALL PRIVILEGES"
-```
-
-Alternately, you can use a local installation of the package. If you would like to contribute and don't want to set up a full Influx testing environment, you can run solely unit tests and linting via `npm-run-all test:unit test:lint`, which do not require anything other than an `npm install`.
-
-When running tests you can configure where Influx lives by setting an environment variable which is a valid host to pass into the [IClusterConfig](https://node-influx.github.io/docs/interfaces/index.IClusterConfig.html) object.
-
-```
-➜  node-influx git:(master) export INFLUX_HOST='{"host":"127.0.0.1","port":12345}'
-➜  node-influx git:(master) npm test
-```
-
-You can run `npm run test:watch` to watch files and automatically re-run tests when they change.
+The container is removed when the shell exits. To watch unit tests while editing, run `npm run test:watch`.

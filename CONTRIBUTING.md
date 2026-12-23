@@ -1,5 +1,7 @@
 # Contributing
 
+For a suspected vulnerability, [contact the maintainers privately](https://github.com/node-influx/node-influx/security/advisories/new) before opening an issue or PR.
+
 We'd like to encourage you to contribute to the repository. You can do this by making an [issue ticket](https://github.com/node-influx/node-influx/issues) or, even better, submitting a patch via a pull request.
 
 We try to make it as easy as possible for you but there are a few things to consider when contributing. The following guidelines for contribution should be followed if you want to submit a pull request:

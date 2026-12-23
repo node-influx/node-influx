@@ -41,7 +41,7 @@ app.use((req, res, next) => {
 
   res.on("finish", () => {
     const duration = Date.now() - start;
-    console.log(`Request to ${req.path} took ${duration}ms`);
+    console.log(`Request took ${duration}ms`);
 
     influx
       .writePoints([
@@ -51,8 +51,8 @@ app.use((req, res, next) => {
           fields: { duration, path: req.path },
         },
       ])
-      .catch((err) => {
-        console.error(`Error saving data to InfluxDB! ${err.stack}`);
+      .catch(() => {
+        console.error("Could not save response time.");
       });
   });
   return next();
@@ -76,8 +76,9 @@ app.get("/times", function (req, res) {
     .then((result) => {
       res.json(result);
     })
-    .catch((err) => {
-      res.status(500).send(err.stack);
+    .catch(() => {
+      console.error("Could not query response times.");
+      res.status(500).json({ error: "Could not load response times." });
     });
 });
 
@@ -96,6 +97,6 @@ influx
       console.log("Listening on port 3000");
     });
   })
-  .catch((err) => {
+  .catch(() => {
     console.error(`Error creating Influx database!`);
   });
