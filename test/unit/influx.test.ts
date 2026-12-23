@@ -412,32 +412,54 @@ describe("influxdb", () => {
       });
     });
 
+    const expectPasswordQuery = (q: string) =>
+      expectQuery("json", q, "POST", undefined, true);
+
+    it("validates administrative values before sending a request", () => {
+      setDefaultDB("metrics");
+      expect(() =>
+        influx.createUser("reader", "example", "false" as any),
+      ).to.throw(/admin/);
+      expect(() => influx.grantPrivilege("reader", "OTHER" as any)).to.throw(
+        /privilege/,
+      );
+      expect(() => influx.revokePrivilege("reader", "OTHER" as any)).to.throw(
+        /privilege/,
+      );
+      for (const id of [
+        -1,
+        0.1,
+        NaN,
+        Number.MAX_SAFE_INTEGER + 1,
+        "1" as any,
+      ]) {
+        expect(() => influx.dropShard(id)).to.throw(/shard ID/);
+      }
+      sinon.assert.notCalled(pool.json as any);
+    });
+
     describe(".createUser()", () => {
       it("escapes repeated backslashes and quotes in a non-admin password", () => {
-        expectQuery(
-          "json",
+        expectPasswordQuery(
           String.raw`create user "user" with password 'a\\\'b\\\'c'`,
         );
         return influx.createUser("user", String.raw`a\'b\'c`, false);
       });
 
       it("works with admin specified == true", () => {
-        expectQuery(
-          "json",
+        expectPasswordQuery(
           "create user \"con\\\"nor\" with password 'pa55\\'word' with all privileges",
         );
         return influx.createUser('con"nor', "pa55'word", true);
       });
       it("works with admin specified == false", () => {
-        expectQuery(
-          "json",
+        expectPasswordQuery(
           "create user \"con\\\"nor\" with password 'pa55\\'word'",
         );
         return influx.createUser('con"nor', "pa55'word", false);
       });
       it("works with admin unspecified", () => {
-        expectQuery(
-          "json",
+        expectPasswordQuery(
           "create user \"con\\\"nor\" with password 'pa55\\'word'",
         );
         return influx.createUser('con"nor', "pa55'word");
@@ -445,7 +467,7 @@ describe("influxdb", () => {
     });
 
     it(".setPassword() escapes a trailing backslash", () => {
-      expectQuery("json", String.raw`set password for "user" = 'a\\b\\'`);
+      expectPasswordQuery(String.raw`set password for "user" = 'a\\b\\'`);
       return influx.setPassword("user", "a\\b\\");
     });
 
@@ -1062,32 +1084,36 @@ describe("influxdb", () => {
         });
       });
 
-      it("sends placeholder values separately from the query text", () => {
-        const query =
-          "select * from series_0 WHERE host = $host AND value >= $minimumValue";
-        const host = String.raw`a\'b\'c`;
-        expectQuery(
-          "json",
-          {
-            q: query,
-            epoch: undefined,
-            rp: "asdf",
-            db: "my_db",
-            params: JSON.stringify({ host, minimumValue: 12 }),
-          },
-          "GET",
-          dbFixture("selectFromOne"),
-        );
+      for (const method of ["GET", "POST"] as const) {
+        it(`sends ${method} placeholder values separately from the query text`, () => {
+          const query =
+            "select * from series_0 WHERE host = $host AND value >= $minimumValue";
+          const host = String.raw`a\'b\'c`;
+          expectQuery(
+            "json",
+            {
+              db: "my_db",
+              epoch: undefined,
+              q: query,
+              rp: "asdf",
+              params: JSON.stringify({ host, minimumValue: 12 }),
+            },
+            method,
+            dbFixture("selectFromOne"),
+            method === "POST",
+          );
 
-        return influx.query([query], {
-          precision: "n",
-          retentionPolicy: "asdf",
-          placeholders: {
-            host,
-            minimumValue: 12,
-          },
+          return influx.query([query], {
+            method,
+            precision: "n",
+            retentionPolicy: "asdf",
+            placeholders: {
+              host,
+              minimumValue: 12,
+            },
+          });
         });
-      });
+      }
 
       it("queryRaw with POST request", () => {
         expectQuery(
@@ -1111,6 +1137,50 @@ describe("influxdb", () => {
             expect(res).to.deep.equal(dbFixture("selectFromOne"));
           });
       });
+    });
+
+    it("supports unlimited retention and compound durations", async () => {
+      setDefaultDB("metrics");
+      expectQuery(
+        "json",
+        'create retention policy "archive" on "metrics" duration INF replication 1 shard duration 24h0m0s',
+      );
+      await influx.createRetentionPolicy("archive", {
+        duration: "INF",
+        replication: 1,
+        shardGroupDuration: "24h0m0s",
+      });
+      expectQuery(
+        "json",
+        'alter retention policy "archive" on "metrics" duration 1w2d3h replication 2 shard duration 0s',
+      );
+      await influx.alterRetentionPolicy("archive", {
+        duration: "1w2d3h",
+        replication: 2,
+        shardGroupDuration: "0s",
+      });
+    });
+
+    it("validates retention options for both create and alter", () => {
+      setDefaultDB("metrics");
+      for (const invalid of [
+        { duration: "one week" },
+        { duration: 7 },
+        { replication: 0 },
+        { replication: 1.2 },
+        { replication: "1" },
+        { shardGroupDuration: "INF" },
+        { isDefault: "false" },
+      ]) {
+        const options = { duration: "1w", replication: 1, ...invalid } as any;
+        expect(() => influx.createRetentionPolicy("archive", options)).to.throw(
+          TypeError,
+        );
+        expect(() => influx.alterRetentionPolicy("archive", options)).to.throw(
+          TypeError,
+        );
+      }
+      sinon.assert.notCalled(pool.json as any);
     });
 
     describe(".createRetentionPolicy", () => {

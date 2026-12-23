@@ -246,6 +246,44 @@ export interface IRetentionOptions {
   isDefault?: boolean;
 }
 
+function validatePrivilege(privilege: string): void {
+  if (privilege !== "READ" && privilege !== "WRITE") {
+    throw new TypeError("Expected a READ or WRITE privilege");
+  }
+}
+
+// InfluxQL durations can contain consecutive components, e.g. 1h30m.
+// The server applies its version-specific minimums and maximums.
+function isDuration(value: string): boolean {
+  return (
+    typeof value === "string" && /^(?:[0-9]+(?:ns|ms|[uµsmhdw]))+$/.test(value)
+  );
+}
+
+function retentionClauses(options: IRetentionOptions): string {
+  const { duration, replication, shardGroupDuration, isDefault } = options;
+  if (
+    !isDuration(duration) &&
+    !(typeof duration === "string" && /^inf$/i.test(duration))
+  ) {
+    throw new TypeError("Expected an InfluxQL duration or INF");
+  }
+  if (!Number.isSafeInteger(replication) || replication < 1) {
+    throw new TypeError("Expected a positive integer replication factor");
+  }
+  if (shardGroupDuration !== undefined && !isDuration(shardGroupDuration)) {
+    throw new TypeError("Expected a shard group duration");
+  }
+  if (isDefault !== undefined && typeof isDefault !== "boolean") {
+    throw new TypeError("Expected a boolean isDefault flag");
+  }
+  return (
+    ` duration ${duration} replication ${replication}` +
+    (shardGroupDuration ? ` shard duration ${shardGroupDuration}` : "") +
+    (isDefault ? " default" : "")
+  );
+}
+
 /**
  * Parses the URL out into into a IClusterConfig object
  */
@@ -749,6 +787,9 @@ export class InfluxDB {
     password: string,
     admin = false,
   ): Promise<void> {
+    if (typeof admin !== "boolean") {
+      throw new TypeError("Expected a boolean admin flag");
+    }
     return this._pool
       .json(
         this._getQueryOpts(
@@ -759,6 +800,7 @@ export class InfluxDB {
               (admin ? " with all privileges" : ""),
           },
           "POST",
+          true,
         ),
       )
       .then(assertNoErrors)
@@ -783,6 +825,7 @@ export class InfluxDB {
               grammar.escape.stringLit(password),
           },
           "POST",
+          true,
         ),
       )
       .then(assertNoErrors)
@@ -803,6 +846,7 @@ export class InfluxDB {
     privilege: "READ" | "WRITE",
     database: string = this._defaultDB(),
   ): Promise<void> {
+    validatePrivilege(privilege);
     return this._pool
       .json(
         this._getQueryOpts(
@@ -832,6 +876,7 @@ export class InfluxDB {
     privilege: "READ" | "WRITE",
     database: string = this._defaultDB(),
   ): Promise<void> {
+    validatePrivilege(privilege);
     return this._pool
       .json(
         this._getQueryOpts(
@@ -912,7 +957,8 @@ export class InfluxDB {
   }
 
   /**
-   * Creates a continuous query in a database
+   * Creates a continuous query in a database. The query and resample
+   * arguments are trusted InfluxQL syntax supplied by the application.
    * @param name The query name, for later reference
    * @param query The body of the query to run
    * @param [database] If not provided, uses the default database.
@@ -976,7 +1022,7 @@ export class InfluxDB {
   }
 
   /**
-   * Creates a continuous query in a database
+   * Drops a continuous query from a database.
    * @param name The query name
    * @param [database] If not provided, uses the default database.
    * @return
@@ -1034,11 +1080,7 @@ export class InfluxDB {
     const q =
       `create retention policy ${grammar.escape.quoted(name)} on ` +
       grammar.escape.quoted(options.database || this._defaultDB()) +
-      ` duration ${options.duration} replication ${options.replication}` +
-      (options.shardGroupDuration
-        ? ` shard duration ${options.shardGroupDuration}`
-        : "") +
-      (options.isDefault ? " default" : "");
+      retentionClauses(options);
 
     return this._pool
       .json(this._getQueryOpts({ q }, "POST"))
@@ -1077,11 +1119,7 @@ export class InfluxDB {
     const q =
       `alter retention policy ${grammar.escape.quoted(name)} on ` +
       grammar.escape.quoted(options.database || this._defaultDB()) +
-      ` duration ${options.duration} replication ${options.replication}` +
-      (options.shardGroupDuration
-        ? ` shard duration ${options.shardGroupDuration}`
-        : "") +
-      (options.isDefault ? " default" : "");
+      retentionClauses(options);
 
     return this._pool
       .json(this._getQueryOpts({ q }, "POST"))
@@ -1242,6 +1280,9 @@ export class InfluxDB {
    * influx.dropShard(3)
    */
   public dropShard(shard_id: number): Promise<void> {
+    if (!Number.isSafeInteger(shard_id) || shard_id < 0) {
+      throw new TypeError("Expected a non-negative integer shard ID");
+    }
     return this._pool
       .json(
         this._getQueryOpts(

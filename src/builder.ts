@@ -109,8 +109,10 @@ function regexHasFlags(re: RegExp): boolean {
 
 /**
  * Expression is used to build filtering expressions, like those used in WHERE
- * clauses. It can be used for fluent and safe building of queries using
- * untrusted input.
+ * clauses. Pass plain strings as values or identifiers to have them escaped.
+ * Regular expressions and custom objects with a toString method supply
+ * query syntax and must come from trusted application code. Prefer query
+ * placeholders for user-supplied values where InfluxQL supports them.
  *
  * @example
  * e => e
