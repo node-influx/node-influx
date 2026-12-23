@@ -2,7 +2,7 @@
 
 In this example we'll create a server which has an index page that prints out "hello world", and a page `http://localhost:3000/times` which prints out the last ten response times that InfluxDB gave us.
 
-You can see annotated the source code [on Github here](https://github.com/node-influx/node-influx/tree/master/examples/express_response_times).
+You can see the annotated source code [on Github here](https://github.com/node-influx/node-influx/tree/master/examples/express_response_times).
 
 The end result should look something like this:
 
@@ -20,16 +20,16 @@ Hello world!
 ]
 ```
 
-Get started by installing and importing everything we need! This tutorial assumes you're running Node 6.
+Get started by installing and importing everything we need! Use a supported Node.js release and a local development database.
 
 ```
-npm install influx express
+npm install influx@^5.13.2 express
 ```
 
 Now create a new file `app.js` and start writing:
 
 ```js
-const Influx = require("../../");
+const Influx = require("influx");
 const express = require("express");
 const http = require("http");
 const os = require("os");
@@ -76,7 +76,7 @@ influx
       console.log("Listening on port 3000");
     });
   })
-  .catch((err) => {
+  .catch(() => {
     console.error(`Error creating Influx database!`);
   });
 ```
@@ -94,7 +94,7 @@ app.use((req, res, next) => {
 
   res.on("finish", () => {
     const duration = Date.now() - start;
-    console.log(`Request to ${req.path} took ${duration}ms`);
+    console.log(`Request took ${duration}ms`);
 
     influx
       .writePoints([
@@ -104,8 +104,8 @@ app.use((req, res, next) => {
           fields: { duration, path: req.path },
         },
       ])
-      .catch((err) => {
-        console.error(`Error saving data to InfluxDB! ${err.stack}`);
+      .catch(() => {
+        console.error("Could not save response time.");
       });
   });
   return next();
@@ -129,8 +129,9 @@ app.get("/times", function (req, res) {
     .then((result) => {
       res.json(result);
     })
-    .catch((err) => {
-      res.status(500).send(err.stack);
+    .catch(() => {
+      console.error("Could not query response times.");
+      res.status(500).json({ error: "Could not load response times." });
     });
 });
 ```
@@ -142,4 +143,4 @@ InfluxDB binds the value of `placeholders.host` to `$host` in the `WHERE` clause
 > - [InfluxDB#writePoints](https://node-influx.github.io/docs/classes/index.InfluxDB.html#writepoints)
 > - [InfluxDB#query](https://node-influx.github.io/docs/classes/index.InfluxDB.html#query)
 
-That's it! Go ahead and boot your app using `node app.js` and try it out! You can see the complete annotated the source code [on Github here](https://github.com/node-influx/node-influx/tree/master/examples/express_response_times).
+That's it! Go ahead and boot your app using `node app.js` and try it out! You can see the complete annotated source code [on Github here](https://github.com/node-influx/node-influx/tree/master/examples/express_response_times).

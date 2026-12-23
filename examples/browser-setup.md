@@ -1,10 +1,12 @@
 # Browser Setup
 
-For Node.js, `influx` can be installed and you can use it out of the box!
+Install the patched 5.x client for InfluxDB 1.x. If you already use `influx`, check the resolved version with `npm ls influx` and update your lockfile.
 
 ```
-npm install --save influx@next
+npm install influx@^5.13.2
 ```
+
+Keep database credentials on the server. For browser applications, use an authenticated backend to restrict which data users can read or write.
 
 For browsers, this will also work provided you have a bundler which can polyfill Node modules, such as Browserify, Webpack, Jspm, or Rollup with [rollup-plugin-node-resolve](https://github.com/rollup/rollup-plugin-node-resolve).
 

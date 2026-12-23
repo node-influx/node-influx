@@ -1,7 +1,5 @@
 "use strict";
 
-const urlModule = require("url");
-
 module.exports = function () {
   const failNext = new Set();
 
@@ -17,7 +15,7 @@ module.exports = function () {
    */
 
   return function handle(req, res, next) {
-    const url = urlModule.parse(req.url);
+    const url = new URL(req.url, "http://127.0.0.1");
     const parts = url.pathname.slice(1).split("/");
     if (parts[0] !== "pool") {
       // fall through otherwise. In Karma this is a middleware and we'll have
@@ -63,7 +61,7 @@ module.exports = function () {
           res.end(
             JSON.stringify({
               method: req.method,
-              query: url.query,
+              query: url.search.slice(1) || null,
               body,
             }),
           );
