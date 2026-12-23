@@ -37,7 +37,7 @@ Node and browser library for InfluxDB v1.x and older. For v2, please use the [of
 
 For Node, simply:
 
-    $ npm install --save influx
+    $ npm install influx@^5.13.2
 
 For browsers, see the [browser setup](https://node-influx.github.io/docs/documents/examples_browser-setup.html) instructions.
 
@@ -55,6 +55,10 @@ Version 5.x.x is compatible with InfluxDB 1.x on Node 4 on onwards, and modern b
 Version 4.x.x is compatible with InfluxDB 0.9.x - 0.13.x on Node 0.12 and onwards
 
 Version 3.x.x is compatible with InfluxDB 0.8.x - 3.x will no longer have updates by core contributers, please consider upgrading.
+
+## Security
+
+[Report a vulnerability privately](https://github.com/node-influx/node-influx/security/advisories/new). Remove credentials and private data from reports.
 
 ## Usage
 
