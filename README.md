@@ -58,6 +58,16 @@ Version 3.x.x is compatible with InfluxDB 0.8.x - 3.x will no longer have update
 
 ## Usage
 
+For tag and field values in an InfluxQL `WHERE` clause, use unquoted placeholders. The client sends the values separately from the query text.
+
+```js
+influx.query("SELECT * FROM response_times WHERE host = $host", {
+  placeholders: { host: "server-1" },
+});
+```
+
+If you use `Influx.escape.stringLit()` to format a string literal, pass the original string without pre-escaping quotes or backslashes.
+
 - [API Documentation](https://node-influx.github.io/docs/classes/index.InfluxDB.html)
 - [Tutorials & Examples](https://node-influx.github.io/docs/documents/examples_express_response_times_readme.html)
 - [Changelog](https://node-influx.github.io/docs/documents/CHANGELOG.html)
