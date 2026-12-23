@@ -2,22 +2,10 @@ name: CI
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
-  # lint:
-  #   name: Check Code Style
-  #   runs-on: ubuntu-latest
-
-  #   steps:
-  #     - uses: actions/checkout@v6
-
-  #     - name: Prettier
-  #       uses: creyD/prettier_action@v4.3
-  #       with:
-  #         prettier_options: --write **/*.{tsx,ts,md}
-  #         commit_message: "style: prettier code"
-  #       env:
-  #         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   test-browser:
     name: "Testing Browser"
 
@@ -25,7 +13,9 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Reconfigure Git to use HTTP authentication
         run: >
@@ -33,15 +23,12 @@ jobs:
           ssh://git@github.com/
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
 
-      - name: Install depencencies
+      - name: Install dependencies
         run: npm ci
-
-      - name: Run InfluxDB
-        run: docker run -d -p 8083:8083 -p 8086:8086 influxdb:1.8
 
       - name: Run tests in browser
         run: npm run test:browser
@@ -59,7 +46,9 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Reconfigure Git to use HTTP authentication
         run: >
@@ -67,21 +56,39 @@ jobs:
           ssh://git@github.com/
 
       - name: Setup node ${{ matrix.node }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ matrix.node }}
 
-      - name: Install depencencies
+      - name: Install dependencies
         run: npm ci
 
-      - name: Run InfluxDB
-        run: docker run -d -p 8083:8083 -p 8086:8086 influxdb:1.8
+      - name: Start disposable InfluxDB
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "INFLUX_TEST_PASSWORD=$password" >> "$GITHUB_ENV"
+          docker run --rm -d --name influx-test -p 127.0.0.1:8086:8086 \
+            -e INFLUXDB_REPORTING_DISABLED=true \
+            -e INFLUXDB_HTTP_AUTH_ENABLED=true \
+            -e INFLUXDB_ADMIN_USER=test_admin \
+            -e INFLUXDB_ADMIN_PASSWORD="$password" \
+            influxdb:1.8@sha256:299ebda2c7e308dbef42e26ac9b8fd1d9b3bcb8a0aee80c6509aa0219c1d0290
+          curl --fail --retry 20 --retry-connrefused --retry-all-errors --retry-delay 1 http://127.0.0.1:8086/ping
 
       - name: Run tests
+        env:
+          INFLUX_TEST_DISPOSABLE: "1"
+          INFLUX_TEST_USER: test_admin
+          INFLUX_HOST: '{"host":"127.0.0.1","port":8086}'
         run: npm run test:ci
 
+      - name: Stop disposable InfluxDB
+        if: always()
+        run: docker stop influx-test
+
       - name: Coveralls GitHub Action
-        uses: coverallsapp/github-action@v2
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           parallel: true
@@ -91,6 +98,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Close parallel build
-        uses: coverallsapp/github-action@v2
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2
         with:
           parallel-finished: true

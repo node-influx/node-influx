@@ -1,3 +1,6 @@
 const importAll = (ctx) => ctx.keys().forEach(ctx);
 
-importAll(require.context("./unit", true, /\.test\.ts/));
+// TLS fixtures use Node’s HTTPS server and a temporary certificate.
+importAll(
+  require.context("./unit", true, /^(?!.*\.node\.test\.ts$).*\.test\.ts$/),
+);

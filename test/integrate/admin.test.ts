@@ -3,7 +3,8 @@
 import { expect } from "chai";
 
 import { InfluxDB } from "../../src";
-import { newClient } from "./helpers";
+import { randomBytes } from "node:crypto";
+import { db as database, details, newClient } from "./helpers";
 
 describe("administrative actions", () => {
   let db: InfluxDB;
@@ -25,39 +26,56 @@ describe("administrative actions", () => {
         .then((): void => undefined);
     };
 
-    beforeEach(() => db.createUser("connor", "foo", false));
+    const username = "reader_" + randomBytes(8).toString("hex");
+    const password = randomBytes(24).toString("hex");
+    beforeEach(() => db.createUser(username, password, false));
 
-    afterEach(() =>
-      db.dropUser("connor").catch(() => {
-        /* Noop */
-      }),
-    );
+    afterEach(async () => {
+      if ((await db.getUsers()).some((u) => u.user === username)) {
+        await db.dropUser(username);
+      }
+    });
 
-    it("creates users", () => expectUser("connor", false));
+    it("allows a read-only account to query its database", async function () {
+      if (!process.env.INFLUX_TEST_USER) this.skip();
+      await db.grantPrivilege(username, "READ");
+      const reader = new InfluxDB({
+        hosts: [details],
+        database,
+        username,
+        password,
+      });
+      expect(await reader.getMeasurements()).to.deep.equal([]);
+      const denied = await reader.getUsers().catch((err) => err);
+      expect(denied).to.be.an.instanceof(Error);
+      expect(denied.message).to.match(/authoriz|forbidden|privilege/i);
+    });
+
+    it("creates users", () => expectUser(username, false));
 
     it("grants admin privs", () => {
       return db
-        .grantAdminPrivilege("connor")
-        .then(() => expectUser("connor", true));
+        .grantAdminPrivilege(username)
+        .then(() => expectUser(username, true));
     });
 
     it("revokes admin privs", () => {
       return db
-        .grantAdminPrivilege("connor")
-        .then(() => db.revokeAdminPrivilege("connor"))
-        .then(() => expectUser("connor", false));
+        .grantAdminPrivilege(username)
+        .then(() => db.revokeAdminPrivilege(username))
+        .then(() => expectUser(username, false));
     });
 
     it("grants specific privs", () => {
-      return db.grantPrivilege("connor", "READ"); // Should not reject
+      return db.grantPrivilege(username, "READ"); // Should not reject
     });
 
     it("drops users", () => {
       return db
-        .dropUser("connor")
+        .dropUser(username)
         .then(() => db.getUsers())
         .then((users) =>
-          expect(users.map((u) => u.user)).not.to.contain("connor"),
+          expect(users.map((u) => u.user)).not.to.contain(username),
         );
     });
   });

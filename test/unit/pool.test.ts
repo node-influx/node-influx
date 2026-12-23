@@ -11,7 +11,6 @@ import { IBackoffStrategy } from "../../src/backoff/backoff";
 import { ConstantBackoff, IConstantOptions } from "../../src/backoff/constant";
 import { Pool, RequestError, ServiceNotAvailableError } from "../../src/pool";
 
-const https = require("https");
 const httpRequest = require("http");
 const hosts = 2;
 
@@ -19,6 +18,7 @@ describe("pool", () => {
   let pool: Pool;
   let clock: sinon.SinonFakeTimers;
   let server: http.Server;
+  let origin: string;
   let sid: string; // Random string to avoid conflicts with other running tests
 
   const createPool = (backoff?: IBackoffStrategy): Pool => {
@@ -38,17 +38,20 @@ describe("pool", () => {
 
     sid = `${Date.now()}${Math.random()}`;
     if (process.env.WEBPACK) {
+      origin = location.origin;
       for (let i = 0; i < hosts; i += 1) {
-        pool.addHost(location.origin);
+        pool.addHost(origin);
       }
 
       done();
     } else {
       const handler = require("../fixture/pool-middleware"); // eslint-disable-line @typescript-eslint/no-require-imports
       server = http.createServer(handler());
-      server.listen(3005, () => {
+      server.listen(0, "127.0.0.1", () => {
+        const address = server.address() as { port: number };
+        origin = `http://127.0.0.1:${address.port}`;
         for (let i = 0; i < hosts; i += 1) {
-          pool.addHost(`http://127.0.0.1:${3005}`);
+          pool.addHost(origin);
         }
 
         done();
@@ -68,41 +71,16 @@ describe("pool", () => {
     }
   });
 
-  it("attempts to make an https request", () => {
-    const p = createPool();
-    p.addHost("https://httpbin.org");
-    return p.json({ method: "GET", path: "/get" });
+  it("uses the byte length for a multibyte request body", async () => {
+    const body = "ÿ";
+    const data = await pool.json({ method: "POST", path: "/pool/echo", body });
+    expect(data.body).to.equal(body);
   });
 
-  it("passes through request options", async () => {
-    const spy = sinon.spy(https, "request");
-    const p = createPool();
-    p.addHost("https://httpbin.org", { rejectUnauthorized: false });
-
-    try {
-      await p.json({ method: "GET", path: "/get" });
-      expect((spy.args[0][0] as any).rejectUnauthorized).to.be.false;
-    } finally {
-      spy.restore();
-    }
-  });
-
-  it("valid request data content length", () => {
-    const p = createPool();
-    const body = "\u00FF";
-    p.addHost("https://httpbin.org");
-    p.json({ method: "POST", path: "/post", body: body }).then((data) =>
-      expect(data.data).to.equal(body),
-    );
-  });
-
-  it("handles unicode chunks correctly", () => {
-    const p = createPool();
+  it("handles unicode chunks correctly", async () => {
     const body = "درود".repeat(40960);
-    p.addHost("https://httpbin.org");
-    p.json({ method: "POST", path: "/post", body: body }).then((data) =>
-      expect(data.data).to.equal(body),
-    );
+    const data = await pool.json({ method: "POST", path: "/pool/echo", body });
+    expect(data.body).to.equal(body);
   });
 
   describe("request generators", () => {
@@ -220,11 +198,7 @@ describe("pool", () => {
   it("includes the host base path when pinging servers", async () => {
     const spy = sinon.spy(httpRequest, "request");
     const p = createPool();
-    p.addHost(
-      process.env.WEBPACK
-        ? `${location.origin}/pool/`
-        : `http://127.0.0.1:${3005}/pool/`,
-    );
+    p.addHost(`${origin}/pool/`);
 
     try {
       const results = await p.ping(1000);
@@ -320,9 +294,7 @@ describe("pool", () => {
         const p = createPool(new ConstantBackoff(options));
 
         for (let i = 0; i < hosts; i += 1) {
-          p.addHost(
-            process.env.WEBPACK ? location.origin : `http://127.0.0.1:${3005}`,
-          );
+          p.addHost(origin);
         }
 
         return p;
