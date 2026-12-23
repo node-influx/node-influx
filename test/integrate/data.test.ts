@@ -2,7 +2,7 @@
 
 import { expect } from "chai";
 
-import { InfluxDB } from "../../src";
+import { escape, InfluxDB } from "../../src";
 import { newClient, writeSampleData } from "./helpers";
 
 describe("data operations", () => {
@@ -35,6 +35,22 @@ describe("data operations", () => {
     return db.writeMeasurement("complex_value_series", [
       { fields: { msg: original } },
     ]);
+  });
+
+  it("round-trips backslashes and quotes in literals and bound parameters", async () => {
+    const host = "worker's-host";
+    const path = "C:\\temp\\new\\'a\\'b\\";
+    await db.writeMeasurement("response_times", [
+      { tags: { host }, fields: { path } },
+      { tags: { host: "other" }, fields: { path } },
+    ]);
+
+    const rows = await db.query<{ host: string; path: string }>(
+      `select * from response_times where path = ${escape.stringLit(path)} and host = $host`,
+      { placeholders: { host } },
+    );
+    expect(rows).to.have.length(1);
+    expect(rows[0]).to.include({ host, path });
   });
 
   it("lists measurements", () => {

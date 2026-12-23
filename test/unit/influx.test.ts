@@ -380,6 +380,16 @@ describe("influxdb", () => {
         influx.dropSeries({ where: (e) => e.tag("my_tag").equals.value(1) });
       });
 
+      it("escapes quotes and backslashes in a tag filter", () => {
+        expectQuery("json", {
+          db: "my_db",
+          q: String.raw`drop series where "path" = 'a\\\'b\\\'c'`,
+        });
+        return influx.dropSeries({
+          where: (e) => e.tag("path").equals.value(String.raw`a\'b\'c`),
+        });
+      });
+
       it("drops with both", () => {
         expectQuery("json", {
           db: "my_db",
@@ -403,6 +413,14 @@ describe("influxdb", () => {
     });
 
     describe(".createUser()", () => {
+      it("escapes repeated backslashes and quotes in a non-admin password", () => {
+        expectQuery(
+          "json",
+          String.raw`create user "user" with password 'a\\\'b\\\'c'`,
+        );
+        return influx.createUser("user", String.raw`a\'b\'c`, false);
+      });
+
       it("works with admin specified == true", () => {
         expectQuery(
           "json",
@@ -424,6 +442,11 @@ describe("influxdb", () => {
         );
         return influx.createUser('con"nor', "pa55'word");
       });
+    });
+
+    it(".setPassword() escapes a trailing backslash", () => {
+      expectQuery("json", String.raw`set password for "user" = 'a\\b\\'`);
+      return influx.setPassword("user", "a\\b\\");
     });
 
     describe(".grantPrivilege()", () => {
@@ -1039,33 +1062,31 @@ describe("influxdb", () => {
         });
       });
 
-      it("uses placeholders", () => {
+      it("sends placeholder values separately from the query text", () => {
+        const query =
+          "select * from series_0 WHERE host = $host AND value >= $minimumValue";
+        const host = String.raw`a\'b\'c`;
         expectQuery(
           "json",
           {
-            q: "select * from series_0 WHERE time > now() - $<since> AND value >= $<minimumValue>",
+            q: query,
             epoch: undefined,
             rp: "asdf",
             db: "my_db",
-            params: '{"since":"10s","minimumValue":12}',
+            params: JSON.stringify({ host, minimumValue: 12 }),
           },
           "GET",
           dbFixture("selectFromOne"),
         );
 
-        return influx.query(
-          [
-            "select * from series_0 WHERE time > now() - $<since> AND value >= $<minimumValue>",
-          ],
-          {
-            precision: "n",
-            retentionPolicy: "asdf",
-            placeholders: {
-              since: "10s",
-              minimumValue: 12,
-            },
+        return influx.query([query], {
+          precision: "n",
+          retentionPolicy: "asdf",
+          placeholders: {
+            host,
+            minimumValue: 12,
           },
-        );
+        });
       });
 
       it("queryRaw with POST request", () => {

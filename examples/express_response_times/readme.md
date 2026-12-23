@@ -120,10 +120,11 @@ app.get("/times", function (req, res) {
     .query(
       `
     select * from response_times
-    where host = ${Influx.escape.stringLit(os.hostname())}
+    where host = $host
     order by time desc
     limit 10
   `,
+      { placeholders: { host: os.hostname() } },
     )
     .then((result) => {
       res.json(result);
@@ -134,10 +135,11 @@ app.get("/times", function (req, res) {
 });
 ```
 
+InfluxDB binds the value of `placeholders.host` to `$host` in the `WHERE` clause. Leave `$host` unquoted and pass the hostname as-is. The client sends it separately from the query text.
+
 > Things we used:
 >
 > - [InfluxDB#writePoints](https://node-influx.github.io/docs/classes/index.InfluxDB.html#writepoints)
 > - [InfluxDB#query](https://node-influx.github.io/docs/classes/index.InfluxDB.html#query)
-> - [InfluxDB.escape.stringLit](https://node-influx.github.io/docs/variables/index.escape.html#stringlit)
 
 That's it! Go ahead and boot your app using `node app.js` and try it out! You can see the complete annotated the source code [on Github here](https://github.com/node-influx/node-influx/tree/master/examples/express_response_times).

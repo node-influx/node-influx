@@ -60,10 +60,6 @@ class Escaper {
 
     let match;
 
-    if (typeof val === "string") {
-      val = val.replace(/\\'/, "\\\\'");
-    }
-
     /* eslint-disable no-cond-assign */
     while ((match = this._re.exec(val))) {
       escapedVal +=
@@ -133,9 +129,10 @@ export const escape = {
   quoted: bindEsc(new Escaper(['"', "\\\\"], '"')),
 
   /**
-   * StringLitEscaper escapes single quotes in string literals.
+   * StringLitEscaper escapes single quotes and backslashes in string literals.
    */
-  stringLit: bindEsc(new Escaper(["'"], "'")),
+  stringLit: bindEsc(new Escaper(["'", "\\\\"], "'")),
+
   /**
    * TagEscaper escapes tag keys, tag values, and field keys.
    */

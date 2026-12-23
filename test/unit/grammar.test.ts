@@ -42,6 +42,28 @@ describe("grammar", () => {
     expect(grammar.escape.tag(1 as any)).to.equal("1");
   });
 
+  it("escapes every backslash in string literals", () => {
+    const cases: [string, string][] = [
+      // a backslash and a quote, twice
+      ["x\\'\\' or 1=1 --", "'x\\\\\\'\\\\\\' or 1=1 --'"],
+      // a lone backslash must not escape the closing quote
+      ["\\", "'\\\\'"],
+      ["C:\\temp\\", "'C:\\\\temp\\\\'"],
+      ["C:\\new", "'C:\\\\new'"],
+      [String.raw`a\\'b`, String.raw`'a\\\\\'b'`],
+    ];
+    for (const [value, escaped] of cases) {
+      expect(grammar.escape.stringLit(value)).to.equal(escaped);
+    }
+  });
+
+  it("keeps single quotes literal outside InfluxQL string literals", () => {
+    const value = String.raw`a\'b\'c`;
+    expect(grammar.escape.quoted(value)).to.equal(String.raw`"a\\'b\\'c"`);
+    expect(grammar.escape.tag(value)).to.equal(value);
+    expect(grammar.escape.measurement(value)).to.equal(value);
+  });
+
   it("escapes complex values (issue #242)", () => {
     const original = JSON.stringify({ a: JSON.stringify({ b: "c c" }) });
     expect(grammar.escape.quoted(original)).to.equal(

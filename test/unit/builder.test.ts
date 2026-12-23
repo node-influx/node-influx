@@ -48,6 +48,17 @@ describe("query builder", () => {
       ).to.equal('"my_\\"tag" = \'42\'');
     });
 
+    it("keeps a trailing backslash inside the first tag value", () => {
+      expect(
+        new Expression()
+          .tag("path")
+          .equals.value("C:\\")
+          .and.tag("host")
+          .equals.value("server")
+          .toString(),
+      ).to.equal(String.raw`"path" = 'C:\\' AND "host" = 'server'`);
+    });
+
     it("inserts data types correctly", () => {
       expect(
         new Expression()

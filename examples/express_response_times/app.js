@@ -67,10 +67,11 @@ app.get("/times", function (req, res) {
     .query(
       `
     select * from response_times
-    where host = ${Influx.escape.stringLit(os.hostname())}
+    where host = $host
     order by time desc
     limit 10
   `,
+      { placeholders: { host: os.hostname() } },
     )
     .then((result) => {
       res.json(result);

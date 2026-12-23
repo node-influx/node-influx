@@ -342,7 +342,7 @@ function defaults<T>(target: T, ...srcs: T[]): T {
  * ]).then(() => {
  *   return influx.query(`
  *     select * from response_times
- *     where host = $<host>
+ *     where host = $host
  *     order by time desc
  *     limit 10
  *   `, {
