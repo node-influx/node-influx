@@ -2,7 +2,7 @@
 /* eslint-disable no-prototype-builtins */
 
 import { RequestOptions } from "https";
-import { parseHttpUrl, requestHostname } from "./host";
+import { parseHttpUrl } from "./host";
 
 import * as b from "./builder";
 import * as grammar from "./grammar";
@@ -252,7 +252,7 @@ export interface IRetentionOptions {
 function parseOptionsUrl(addr: string): ISingleHostConfig {
   const parsed = parseHttpUrl(addr);
   const options: ISingleHostConfig = {
-    host: requestHostname(parsed),
+    host: parsed.hostname,
     port: parsed.port
       ? Number(parsed.port)
       : parsed.protocol === "https:"
@@ -261,9 +261,9 @@ function parseOptionsUrl(addr: string): ISingleHostConfig {
     protocol: parsed.protocol === "https:" ? "https" : "http",
   };
 
-  if (parsed.username || parsed.password) {
-    options.username = decodeURIComponent(parsed.username);
-    options.password = decodeURIComponent(parsed.password);
+  if (parsed.username !== undefined) {
+    options.username = parsed.username;
+    options.password = parsed.password;
   }
 
   if (parsed.pathname.length > 1) {
@@ -392,8 +392,9 @@ export class InfluxDB {
    * Connect to an InfluxDB instance using a configuration URL.
    * Set the port explicitly for InfluxDB on port 8086. An omitted URL
    * port uses the HTTP or HTTPS default. Percent-encode credentials.
-   * The database name retains URL encoding. Use object configuration
-   * for literal database names and reverse-proxy base paths.
+   * An omitted password uses the client default. Use user:@ for an empty
+   * password. Supply Unicode database names directly. Existing percent
+   * escapes in the database component are literal parts of the name.
    * @example
    * new InfluxDB('http://user:password@host:8086/database')
    */

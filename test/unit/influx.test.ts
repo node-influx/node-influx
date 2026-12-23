@@ -65,6 +65,45 @@ describe("influxdb", () => {
       });
     });
 
+    it("preserves database spelling without normalizing or decoding paths", () => {
+      for (const name of [
+        "météo",
+        "m%C3%A9t%C3%A9o",
+        "東京",
+        "50%",
+        "a/../b",
+        "a%20b",
+      ]) {
+        const client = new InfluxDB(
+          "http://localhost:8086/" + name + "?x=1#fragment",
+        ) as any;
+        expect(client._options.database).to.equal(name);
+      }
+    });
+
+    it("distinguishes an omitted password from an explicit empty one", () => {
+      const implicit = new InfluxDB("http://reader@localhost/db") as any;
+      const empty = new InfluxDB("http://reader:@localhost/db") as any;
+      expect(implicit._options.password).to.equal(
+        (new InfluxDB() as any)._options.password,
+      );
+      expect(empty._options.password).to.equal("");
+    });
+
+    it("preserves explicit ports, proxy paths and ping URL methods", () => {
+      const client = new InfluxDB({
+        host: "example.org",
+        protocol: "https",
+        port: 443,
+        path: "/v1/../proxy",
+      }) as any;
+      const { url } = client._pool.getHostsAvailable()[0];
+      expect(url.host).to.equal("example.org:443");
+      expect(url.pathname).to.equal("/v1/../proxy");
+      expect(url.format()).to.equal("https://example.org:443/v1/../proxy");
+      expect(url.href).to.equal(url.format());
+    });
+
     it("uses standard URL ports and accepts IPv6 host options", () => {
       for (const [url, port] of [
         ["https://example.org/db", 443],
