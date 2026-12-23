@@ -415,15 +415,25 @@ describe("influxdb", () => {
     const expectPasswordQuery = (q: string) =>
       expectQuery("json", q, "POST", undefined, true);
 
-    it("validates administrative values before sending a request", () => {
+    // Pass the promise itself so a synchronous throw fails the test.
+    const expectInvalid = async (result: Promise<void>, message?: RegExp) => {
+      const error = await result.catch((err) => err);
+      expect(error).to.be.an.instanceof(TypeError);
+      if (message) expect(error.message).to.match(message);
+    };
+
+    it("rejects invalid administrative values before sending a request", async () => {
       setDefaultDB("metrics");
-      expect(() =>
+      await expectInvalid(
         influx.createUser("reader", "example", "false" as any),
-      ).to.throw(/admin/);
-      expect(() => influx.grantPrivilege("reader", "OTHER" as any)).to.throw(
+        /admin/,
+      );
+      await expectInvalid(
+        influx.grantPrivilege("reader", "OTHER" as any),
         /privilege/,
       );
-      expect(() => influx.revokePrivilege("reader", "OTHER" as any)).to.throw(
+      await expectInvalid(
+        influx.revokePrivilege("reader", "OTHER" as any),
         /privilege/,
       );
       for (const id of [
@@ -431,11 +441,24 @@ describe("influxdb", () => {
         0.1,
         NaN,
         Number.MAX_SAFE_INTEGER + 1,
-        "1" as any,
+        "",
+        "1.5",
+        "1e2",
+        true,
       ]) {
-        expect(() => influx.dropShard(id)).to.throw(/shard ID/);
+        await expectInvalid(influx.dropShard(id as any), /shard ID/);
       }
       sinon.assert.notCalled(pool.json as any);
+    });
+
+    it("accepts v5 database privileges and normalizes decimal strings", async () => {
+      setDefaultDB("metrics");
+      expectQuery("json", 'grant ALL on "metrics" to "reader"');
+      await influx.grantPrivilege("reader", "ALL");
+      expectQuery("json", 'revoke READ on "metrics" from "reader"');
+      await influx.revokePrivilege("reader", "read");
+      expectQuery("json", "drop shard 12");
+      await influx.dropShard("12" as any);
     });
 
     describe(".createUser()", () => {
@@ -1161,24 +1184,44 @@ describe("influxdb", () => {
       });
     });
 
-    it("validates retention options for both create and alter", () => {
+    it("normalizes retention values and omits blank shard durations", async () => {
+      setDefaultDB("metrics");
+      expectQuery(
+        "json",
+        'create retention policy "archive" on "metrics" duration 7d replication 1',
+      );
+      await influx.createRetentionPolicy("archive", {
+        duration: " 7d ",
+        replication: "1" as any,
+        shardGroupDuration: "",
+      });
+      expectQuery(
+        "json",
+        'alter retention policy "archive" on "metrics" duration 2w replication 2',
+      );
+      await influx.alterRetentionPolicy("archive", {
+        duration: "2w",
+        replication: 2,
+        shardGroupDuration: null,
+      });
+    });
+
+    it("rejects invalid retention options for both create and alter", async () => {
       setDefaultDB("metrics");
       for (const invalid of [
         { duration: "one week" },
         { duration: 7 },
         { replication: 0 },
         { replication: 1.2 },
-        { replication: "1" },
+        { replication: "1e2" },
+        { replication: true },
         { shardGroupDuration: "INF" },
+        { shardGroupDuration: false },
         { isDefault: "false" },
       ]) {
         const options = { duration: "1w", replication: 1, ...invalid } as any;
-        expect(() => influx.createRetentionPolicy("archive", options)).to.throw(
-          TypeError,
-        );
-        expect(() => influx.alterRetentionPolicy("archive", options)).to.throw(
-          TypeError,
-        );
+        await expectInvalid(influx.createRetentionPolicy("archive", options));
+        await expectInvalid(influx.alterRetentionPolicy("archive", options));
       }
       sinon.assert.notCalled(pool.json as any);
     });

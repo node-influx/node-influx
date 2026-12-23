@@ -70,6 +70,14 @@ describe("administrative actions", () => {
       return db.grantPrivilege(username, "READ"); // Should not reject
     });
 
+    it("accepts database ALL and lowercase grants without granting server admin", async () => {
+      await db.grantPrivilege(username, "ALL");
+      await expectUser(username, false);
+      await db.revokePrivilege(username, "all");
+      await db.grantPrivilege(username, "read");
+      await db.revokePrivilege(username, "READ");
+    });
+
     it("drops users", () => {
       return db
         .dropUser(username)
@@ -112,6 +120,20 @@ describe("administrative actions", () => {
         replicaN: 1,
         shardGroupDuration: "2h0m0s",
       });
+    });
+
+    it("accepts legacy retention inputs on create and alter", async () => {
+      const options = {
+        duration: " 7d ",
+        replication: "1" as any,
+        shardGroupDuration: "",
+      };
+      await db.createRetentionPolicy("legacy", options);
+      await db.alterRetentionPolicy("legacy", { ...options, duration: " 2d " });
+      const policy = (await db.showRetentionPolicies()).find(
+        (p) => p.name === "legacy",
+      );
+      expect(policy).to.include({ duration: "48h0m0s", replicaN: 1 });
     });
 
     it("alters policies", () => {
