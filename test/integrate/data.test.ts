@@ -38,19 +38,21 @@ describe("data operations", () => {
   });
 
   it("round-trips backslashes and quotes in literals and bound parameters", async () => {
-    const host = "worker's-host";
+    const host = "worker's-host-🍒";
     const path = "C:\\temp\\new\\'a\\'b\\";
     await db.writeMeasurement("response_times", [
       { tags: { host }, fields: { path } },
       { tags: { host: "other" }, fields: { path } },
     ]);
 
-    const rows = await db.query<{ host: string; path: string }>(
-      `select * from response_times where path = ${escape.stringLit(path)} and host = $host`,
-      { placeholders: { host } },
-    );
-    expect(rows).to.have.length(1);
-    expect(rows[0]).to.include({ host, path });
+    for (const method of ["GET", "POST"] as const) {
+      const rows = await db.query<{ host: string; path: string }>(
+        `select * from response_times where path = ${escape.stringLit(path)} and host = $host`,
+        { method, placeholders: { host } },
+      );
+      expect(rows).to.have.length(1);
+      expect(rows[0]).to.include({ host, path });
+    }
   });
 
   it("lists measurements", () => {

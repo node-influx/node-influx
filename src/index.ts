@@ -246,6 +246,68 @@ export interface IRetentionOptions {
   isDefault?: boolean;
 }
 
+export type DatabasePrivilege =
+  | "READ"
+  | "WRITE"
+  | "ALL"
+  | "read"
+  | "write"
+  | "all";
+
+// Some JavaScript callers supply numbers from configuration as decimal strings.
+// Avoid Number's coercion of other values, such as booleans or empty strings.
+function decimalInteger(value: number | string): number {
+  if (typeof value === "number") return value;
+  return typeof value === "string" && /^[0-9]+$/.test(value.trim())
+    ? Number(value)
+    : NaN;
+}
+
+// InfluxQL durations can contain consecutive components, e.g. 1h30m.
+// The server applies its version-specific minimums and maximums.
+function isDuration(value: string): boolean {
+  return (
+    typeof value === "string" && /^(?:[0-9]+(?:ns|ms|[uµsmhdw]))+$/.test(value)
+  );
+}
+
+function retentionClauses(options: IRetentionOptions): string {
+  const { isDefault } = options;
+  const duration =
+    typeof options.duration === "string"
+      ? options.duration.trim()
+      : options.duration;
+  const replication = decimalInteger(options.replication);
+  const shardGroupDuration =
+    typeof options.shardGroupDuration === "string"
+      ? options.shardGroupDuration.trim()
+      : options.shardGroupDuration;
+  if (
+    !isDuration(duration) &&
+    !(typeof duration === "string" && /^inf$/i.test(duration))
+  ) {
+    throw new TypeError("Expected an InfluxQL duration or INF");
+  }
+  if (!Number.isSafeInteger(replication) || replication < 1) {
+    throw new TypeError("Expected a positive integer replication factor");
+  }
+  if (
+    shardGroupDuration != null &&
+    shardGroupDuration !== "" &&
+    !isDuration(shardGroupDuration)
+  ) {
+    throw new TypeError("Expected a shard group duration");
+  }
+  if (isDefault !== undefined && typeof isDefault !== "boolean") {
+    throw new TypeError("Expected a boolean isDefault flag");
+  }
+  return (
+    ` duration ${duration} replication ${replication}` +
+    (shardGroupDuration ? ` shard duration ${shardGroupDuration}` : "") +
+    (isDefault ? " default" : "")
+  );
+}
+
 /**
  * Parses the URL out into into a IClusterConfig object
  */
@@ -749,6 +811,9 @@ export class InfluxDB {
     password: string,
     admin = false,
   ): Promise<void> {
+    if (typeof admin !== "boolean") {
+      return Promise.reject(new TypeError("Expected a boolean admin flag"));
+    }
     return this._pool
       .json(
         this._getQueryOpts(
@@ -759,6 +824,7 @@ export class InfluxDB {
               (admin ? " with all privileges" : ""),
           },
           "POST",
+          true,
         ),
       )
       .then(assertNoErrors)
@@ -783,6 +849,7 @@ export class InfluxDB {
               grammar.escape.stringLit(password),
           },
           "POST",
+          true,
         ),
       )
       .then(assertNoErrors)
@@ -792,7 +859,7 @@ export class InfluxDB {
   /**
    * Grants a privilege to a specified user.
    * @param username
-   * @param privilege Should be one of 'READ' or 'WRITE'
+   * @param privilege Database privilege, one of READ, WRITE or ALL (case insensitive).
    * @param [database] If not provided, uses the default database.
    * @return
    * @example
@@ -800,28 +867,16 @@ export class InfluxDB {
    */
   public grantPrivilege(
     username: string,
-    privilege: "READ" | "WRITE",
+    privilege: DatabasePrivilege,
     database: string = this._defaultDB(),
   ): Promise<void> {
-    return this._pool
-      .json(
-        this._getQueryOpts(
-          {
-            q:
-              `grant ${privilege} on ${grammar.escape.quoted(database)} ` +
-              `to ${grammar.escape.quoted(username)}`,
-          },
-          "POST",
-        ),
-      )
-      .then(assertNoErrors)
-      .then((): void => undefined);
+    return this._changePrivilege("grant", username, privilege, database);
   }
 
   /**
    * Removes a privilege from a specified user.
    * @param username
-   * @param privilege Should be one of 'READ' or 'WRITE'
+   * @param privilege Database privilege, one of READ, WRITE or ALL (case insensitive).
    * @param [database] If not provided, uses the default database.
    * @return
    * @example
@@ -829,23 +884,26 @@ export class InfluxDB {
    */
   public revokePrivilege(
     username: string,
-    privilege: "READ" | "WRITE",
+    privilege: DatabasePrivilege,
     database: string = this._defaultDB(),
   ): Promise<void> {
-    return this._pool
-      .json(
-        this._getQueryOpts(
-          {
-            q:
-              `revoke ${privilege} on ${grammar.escape.quoted(
-                database,
-              )} from ` + grammar.escape.quoted(username),
-          },
-          "POST",
-        ),
-      )
-      .then(assertNoErrors)
-      .then((): void => undefined);
+    return this._changePrivilege("revoke", username, privilege, database);
+  }
+
+  private async _changePrivilege(
+    action: "grant" | "revoke",
+    username: string,
+    privilege: DatabasePrivilege,
+    database: string,
+  ): Promise<void> {
+    const role =
+      typeof privilege === "string" ? privilege.trim().toUpperCase() : "";
+    if (role !== "READ" && role !== "WRITE" && role !== "ALL") {
+      throw new TypeError("Expected a READ, WRITE or ALL privilege");
+    }
+    const direction = action === "grant" ? "to" : "from";
+    const q = `${action} ${role} on ${grammar.escape.quoted(database)} ${direction} ${grammar.escape.quoted(username)}`;
+    assertNoErrors(await this._pool.json(this._getQueryOpts({ q }, "POST")));
   }
 
   /**
@@ -912,7 +970,8 @@ export class InfluxDB {
   }
 
   /**
-   * Creates a continuous query in a database
+   * Creates a continuous query in a database. The query and resample
+   * arguments are trusted InfluxQL syntax supplied by the application.
    * @param name The query name, for later reference
    * @param query The body of the query to run
    * @param [database] If not provided, uses the default database.
@@ -976,7 +1035,7 @@ export class InfluxDB {
   }
 
   /**
-   * Creates a continuous query in a database
+   * Drops a continuous query from a database.
    * @param name The query name
    * @param [database] If not provided, uses the default database.
    * @return
@@ -1031,19 +1090,12 @@ export class InfluxDB {
     name: string,
     options: IRetentionOptions,
   ): Promise<void> {
-    const q =
-      `create retention policy ${grammar.escape.quoted(name)} on ` +
-      grammar.escape.quoted(options.database || this._defaultDB()) +
-      ` duration ${options.duration} replication ${options.replication}` +
-      (options.shardGroupDuration
-        ? ` shard duration ${options.shardGroupDuration}`
-        : "") +
-      (options.isDefault ? " default" : "");
-
-    return this._pool
-      .json(this._getQueryOpts({ q }, "POST"))
-      .then(assertNoErrors)
-      .then((): void => undefined);
+    return this._changeRetentionPolicy(
+      "create",
+      name,
+      options.database || this._defaultDB(),
+      options,
+    );
   }
 
   /**
@@ -1074,19 +1126,25 @@ export class InfluxDB {
     name: string,
     options: IRetentionOptions,
   ): Promise<void> {
-    const q =
-      `alter retention policy ${grammar.escape.quoted(name)} on ` +
-      grammar.escape.quoted(options.database || this._defaultDB()) +
-      ` duration ${options.duration} replication ${options.replication}` +
-      (options.shardGroupDuration
-        ? ` shard duration ${options.shardGroupDuration}`
-        : "") +
-      (options.isDefault ? " default" : "");
+    return this._changeRetentionPolicy(
+      "alter",
+      name,
+      options.database || this._defaultDB(),
+      options,
+    );
+  }
 
-    return this._pool
-      .json(this._getQueryOpts({ q }, "POST"))
-      .then(assertNoErrors)
-      .then((): void => undefined);
+  private async _changeRetentionPolicy(
+    action: "create" | "alter",
+    name: string,
+    database: string,
+    options: IRetentionOptions,
+  ): Promise<void> {
+    const q =
+      `${action} retention policy ${grammar.escape.quoted(name)} on ` +
+      grammar.escape.quoted(database) +
+      retentionClauses(options);
+    assertNoErrors(await this._pool.json(this._getQueryOpts({ q }, "POST")));
   }
 
   /**
@@ -1242,11 +1300,17 @@ export class InfluxDB {
    * influx.dropShard(3)
    */
   public dropShard(shard_id: number): Promise<void> {
+    const id = decimalInteger(shard_id);
+    if (!Number.isSafeInteger(id) || id < 0) {
+      return Promise.reject(
+        new TypeError("Expected a non-negative integer shard ID"),
+      );
+    }
     return this._pool
       .json(
         this._getQueryOpts(
           {
-            q: `drop shard ${shard_id}`,
+            q: `drop shard ${id}`,
           },
           "POST",
         ),
