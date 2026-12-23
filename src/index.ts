@@ -2,7 +2,7 @@
 /* eslint-disable no-prototype-builtins */
 
 import { RequestOptions } from "https";
-import * as url from "url";
+import { parseHttpUrl, requestHostname } from "./host";
 
 import * as b from "./builder";
 import * as grammar from "./grammar";
@@ -247,18 +247,23 @@ export interface IRetentionOptions {
 }
 
 /**
- * Parses the URL out into into a IClusterConfig object
+ * Parse a connection URL into single-host settings.
  */
 function parseOptionsUrl(addr: string): ISingleHostConfig {
-  const parsed = url.parse(addr);
+  const parsed = parseHttpUrl(addr);
   const options: ISingleHostConfig = {
-    host: parsed.hostname,
-    port: Number(parsed.port),
-    protocol: parsed.protocol.slice(0, -1) as "http" | "https",
+    host: requestHostname(parsed),
+    port: parsed.port
+      ? Number(parsed.port)
+      : parsed.protocol === "https:"
+        ? 443
+        : 80,
+    protocol: parsed.protocol === "https:" ? "https" : "http",
   };
 
-  if (parsed.auth) {
-    [options.username, options.password] = parsed.auth.split(":");
+  if (parsed.username || parsed.password) {
+    options.username = decodeURIComponent(parsed.username);
+    options.password = decodeURIComponent(parsed.password);
   }
 
   if (parsed.pathname.length > 1) {
@@ -385,6 +390,10 @@ export class InfluxDB {
 
   /**
    * Connect to an InfluxDB instance using a configuration URL.
+   * Set the port explicitly for InfluxDB on port 8086. An omitted URL
+   * port uses the HTTP or HTTPS default. Percent-encode credentials.
+   * The database name retains URL encoding. Use object configuration
+   * for literal database names and reverse-proxy base paths.
    * @example
    * new InfluxDB('http://user:password@host:8086/database')
    */
@@ -499,8 +508,12 @@ export class InfluxDB {
     this._options = defaults(resolved, defaultOptions);
 
     resolved.hosts.forEach((host) => {
+      const hostname =
+        host.host.includes(":") && !host.host.startsWith("[")
+          ? `[${host.host}]`
+          : host.host;
       this._pool.addHost(
-        `${host.protocol}://${host.host}:${host.port}${host.path}`,
+        `${host.protocol}://${hostname}:${host.port}${host.path}`,
         host.options,
       );
     });

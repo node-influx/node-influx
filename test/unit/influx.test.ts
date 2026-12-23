@@ -49,6 +49,50 @@ describe("influxdb", () => {
       });
     });
 
+    it("decodes credentials once and preserves the encoded database name", () => {
+      const client = new InfluxDB(
+        "https://a%40b:part%3Atwo%25%40end@[::1]:8086/a%20b",
+      ) as any;
+      expect(client._options).to.include({
+        username: "a@b",
+        password: "part:two%@end",
+        database: "a%20b",
+      });
+      expect(client._options.hosts[0]).to.include({
+        host: "::1",
+        port: 8086,
+        protocol: "https",
+      });
+    });
+
+    it("uses standard URL ports and accepts IPv6 host options", () => {
+      for (const [url, port] of [
+        ["https://example.org/db", 443],
+        ["http://example.org:80/db", 80],
+      ] as const) {
+        const client = new InfluxDB(url) as any;
+        expect(client._options.hosts[0].port).to.equal(port);
+      }
+      for (const host of ["::1", "[::1]"]) {
+        const client = new InfluxDB({ host, path: "/proxy" }) as any;
+        expect(client._pool.getHostsAvailable()[0].url).to.include({
+          hostname: "::1",
+          host: "[::1]:8086",
+          pathname: "/proxy",
+          port: "8086",
+        });
+      }
+    });
+
+    it("rejects unsupported and malformed URLs without including credentials", () => {
+      expect(() => new InfluxDB("ftp://example.org/db")).to.throw(
+        /HTTP or HTTPS/,
+      );
+      expect(
+        () => new InfluxDB("https://user:example@localhost:bad/db"),
+      ).to.throw(/^Invalid InfluxDB connection URL$/);
+    });
+
     it("parses single configs", () => {
       expect(
         (new InfluxDB({ database: "foo", host: "192.168.0.1" }) as any)
