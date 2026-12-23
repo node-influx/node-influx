@@ -4,6 +4,11 @@
   "description": "InfluxDB Client",
   "main": "./lib/src/index.js",
   "typings": "./lib/src/index",
+  "files": [
+    "lib/src",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
   "scripts": {
     "build:dist": "npm run clean && tsc && cp -R test/fixture lib/test",
     "build:doc": "typedoc",
@@ -69,7 +74,7 @@
     "process": "^0.11.10",
     "puppeteer": "^25.19.0",
     "querystring-es3": "^0.2.1",
-    "semantic-release": "^26.0.1",
+    "semantic-release": "^26.0.3",
     "sinon": "^21.0.1",
     "sinon-chai": "^4.0.1",
     "stream-http": "github:node-influx/stream-http",
