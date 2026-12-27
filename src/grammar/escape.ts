@@ -54,6 +54,10 @@ class Escaper {
       return (val as any).getValue();
     }
 
+    if (typeof val !== "string") {
+      throw new TypeError("Escaped values must be strings");
+    }
+
     this._re.lastIndex = 0;
     let chunkIndex = this._re.lastIndex;
     let escapedVal = "";

@@ -23,7 +23,21 @@ describe("schema", () => {
   });
 
   describe("coerceBadly", () => {
-    it("apparently works", () => {
+    it("rejects unsupported field values without a schema", () => {
+      for (const value of [
+        ["1", "2"],
+        {},
+        null,
+        undefined,
+        NaN,
+        Infinity,
+        -Infinity,
+      ]) {
+        expect(() => coerceBadly({ cpu: value as any })).to.throw(TypeError);
+      }
+    });
+
+    it("serializes booleans, finite numbers and strings", () => {
       expect(
         coerceBadly({
           b: 42,

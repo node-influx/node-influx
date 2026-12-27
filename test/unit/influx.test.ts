@@ -723,6 +723,20 @@ describe("influxdb", () => {
         );
       });
 
+      it("rejects the entire batch for array-valued point components", () => {
+        const valid = { measurement: "perf", fields: { cpu: 1 } };
+        for (const point of [
+          { ...valid, measurement: ["perf", "admin=true"] },
+          { ...valid, tags: { host: ["box", "admin=true", "x=y"] } },
+          { ...valid, fields: { cpu: ["1", "mem=999"] } },
+        ]) {
+          expect(() =>
+            influx.writePoints([valid, point as any], { database: "my_db" }),
+          ).to.throw(TypeError);
+        }
+        sinon.assert.notCalled(pool.discard as any);
+      });
+
       it("rejects line breaks in point components before sending", () => {
         const points: any[] = [
           { measurement: "perf\nvictim", fields: { cpu: 1 } },

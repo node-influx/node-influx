@@ -173,6 +173,15 @@ export function coerceBadly(fields: FieldMap): Array<[string, string]> {
         return [field, escape.quoted(value)] as [string, string];
       }
 
+      if (
+        typeof value !== "boolean" &&
+        !(typeof value === "number" && Number.isFinite(value))
+      ) {
+        throw new TypeError(
+          "Field values must be strings, finite numbers or booleans",
+        );
+      }
+
       return [field, String(value)] as [string, string];
     });
 }

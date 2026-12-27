@@ -15,6 +15,27 @@ describe("grammar", () => {
     });
   });
 
+  for (const [name, escape] of Object.entries(grammar.escape)) {
+    it(`rejects non-string inputs to ${name}`, () => {
+      for (const value of [
+        ["box", "admin=true", "x=y"],
+        ['aaaa"', ";drop measurement perf"],
+        ["aaaa'", ";drop measurement perf"],
+        {},
+        1,
+        true,
+        null,
+        undefined,
+      ]) {
+        expect(() => escape(value as any)).to.throw(TypeError);
+      }
+    });
+
+    it(`preserves explicit Raw values in ${name}`, () => {
+      expect(escape(new grammar.Raw("raw,value") as any)).to.equal("raw,value");
+    });
+  }
+
   it("does not escape raw values", () => {
     expect(
       grammar.escape.quoted(new grammar.Raw('don"t escape') as any),
@@ -39,7 +60,6 @@ describe("grammar", () => {
     expect(grammar.escape.stringLit("GAZP()\\' or 1=1 --")).to.equal(
       "'GAZP()\\\\\\' or 1=1 --'",
     );
-    expect(grammar.escape.tag(1 as any)).to.equal("1");
   });
 
   it("escapes every backslash in string literals", () => {
